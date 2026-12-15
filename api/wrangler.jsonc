@@ -14,6 +14,9 @@
   ],
   "vars": {
     // Só a origem: sem o nome do repositório e sem barra no final.
-    "ORIGENS_PERMITIDAS": "https://cgb102000.github.io"
+    "ORIGENS_PERMITIDAS": "https://cgb102000.github.io",
+    // Por conexão de internet, a cada dia.
+    "LIMITE_IMAGENS": "10",
+    "LIMITE_MELHORIAS": "20"
   }
 }

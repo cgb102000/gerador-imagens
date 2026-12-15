@@ -1,8 +1,10 @@
 import { adminLigado, avaliar, ehAdmin, listarAdmin, SENHA_MIN } from './admin.js';
+import { ipDe } from './conexao.js';
 import { motivoValido, registrarDenuncia } from './denuncias.js';
 import { gerarImagem, promptPermitido } from './ia.js';
 import { melhorarDescricao } from './melhorar.js';
 import { lerOpcoes } from './opcoes.js';
+import { consultarUso, marcarCotaEsgotada, reservar } from './uso.js';
 
 const PROMPT_MIN = 3;
 const PROMPT_MAX = 1000;
@@ -65,6 +67,24 @@ async function chamarIa(acao, falha = 'Não foi possível gerar essa imagem. Mud
   }
 }
 
+const LIMITE_ATINGIDO = {
+  imagens: 'Você já usou as suas imagens de hoje. O limite renova às 21h (horário de Brasília).',
+  melhoria: 'Você já usou as suas melhorias de hoje. Ainda dá para gerar com o seu texto.',
+};
+
+// Se a IA falhar, devolve o uso. Descrição reprovada pelo filtro conta, porque o filtro também gasta cota.
+async function comLimite(env, ip, acao, executar) {
+  const devolver = await reservar(env, ip, acao);
+  if (!devolver) throw new ErroApi(429, 'limite', LIMITE_ATINGIDO[acao] ?? LIMITE_ATINGIDO.imagens);
+  try {
+    return await executar();
+  } catch (erro) {
+    if (erro.codigo !== 'conteudo') await devolver();
+    if (erro.codigo === 'cota') await marcarCotaEsgotada(env);
+    throw erro;
+  }
+}
+
 async function lerPedido(request) {
   const corpo = await request.json().catch(() => null);
   const prompt = typeof corpo?.prompt === 'string' ? corpo.prompt.trim() : '';
@@ -77,11 +97,12 @@ async function lerPedido(request) {
 async function melhorar(request, env) {
   const { corpo, prompt } = await lerPedido(request);
   await validarTurnstile(env, corpo.token, request.headers.get('CF-Connecting-IP'));
-  const texto = await chamarIa(
+  const ip = ipDe(request);
+  const texto = await comLimite(env, ip, 'melhoria', () => chamarIa(
     () => melhorarDescricao(env, prompt),
     'Não foi possível melhorar a descrição agora. Você pode gerar com o seu texto mesmo.',
-  );
-  return { prompt: texto.slice(0, PROMPT_MAX) };
+  ));
+  return { prompt: texto.slice(0, PROMPT_MAX), uso: await consultarUso(env, ip) };
 }
 
 async function gerar(request, env) {
@@ -90,7 +111,12 @@ async function gerar(request, env) {
   const opcoes = lerOpcoes(corpo);
   if (!opcoes) throw new ErroApi(400, 'opcoes', 'Opção de estilo, formato ou qualidade inválida.');
   await validarTurnstile(env, corpo.token, request.headers.get('CF-Connecting-IP'));
+  const ip = ipDe(request);
+  const imagem = await comLimite(env, ip, opcoes.qualidade, () => criarImagem(env, autor, prompt, opcoes));
+  return { imagem, uso: await consultarUso(env, ip) };
+}
 
+async function criarImagem(env, autor, prompt, opcoes) {
   if (!(await chamarIa(() => promptPermitido(env, prompt)))) {
     throw new ErroApi(422, 'conteudo', 'Essa descrição não é permitida na galeria pública. Tente outra ideia.');
   }
@@ -108,7 +134,7 @@ async function gerar(request, env) {
     await env.DB.prepare('DELETE FROM imagens WHERE id = ?').bind(imagem.id).run();
     throw erro;
   }
-  return { imagem };
+  return imagem;
 }
 
 async function listar(request, env, url) {
@@ -138,12 +164,11 @@ async function excluir(request, env, id) {
 }
 
 async function denunciar(request, env, id) {
-  if (!env.TURNSTILE_SECRET) throw new Error('Configure TURNSTILE_SECRET');
   const corpo = await request.json().catch(() => null);
   if (!motivoValido(corpo?.motivo)) throw new ErroApi(400, 'motivo', 'Escolha o motivo da denúncia.');
   const linha = await env.DB.prepare('SELECT id FROM imagens WHERE id = ? AND oculta = 0').bind(id).first();
   if (!linha) throw new ErroApi(404, 'imagem', 'Essa imagem já saiu da galeria.');
-  await registrarDenuncia(env, id, corpo.motivo, request.headers.get('CF-Connecting-IP') ?? 'local');
+  await registrarDenuncia(env, id, corpo.motivo, ipDe(request));
   return { ok: true };
 }
 
@@ -205,6 +230,7 @@ export default {
       else if (url.pathname === '/api/imagens' && request.method === 'GET') corpo = await listar(request, env, url);
       else if (url.pathname === '/api/imagens' && request.method === 'POST') corpo = await gerar(request, env);
       else if (url.pathname === '/api/melhorar' && request.method === 'POST') corpo = await melhorar(request, env);
+      else if (url.pathname === '/api/uso' && request.method === 'GET') corpo = await consultarUso(env, ipDe(request));
       else if (umaImagem && request.method === 'DELETE') corpo = await excluir(request, env, Number(umaImagem[1]));
       else if (denuncia && request.method === 'POST') corpo = await denunciar(request, env, Number(denuncia[1]));
       else throw new ErroApi(404, 'rota', 'Rota não encontrada.');

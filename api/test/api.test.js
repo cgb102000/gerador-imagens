@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, test } from 'node:test';
-import { redeDoIp } from '../src/denuncias.js';
+import { redeDoIp } from '../src/conexao.js';
 import worker from '../src/index.js';
 
 const ORIGEM = 'https://exemplo.github.io';
@@ -84,6 +84,7 @@ test('galeria mostra todas; histórico só as do navegador', async () => {
 });
 
 test('pagina sem repetir nem pular', async () => {
+  env.LIMITE_IMAGENS = '50';
   for (let i = 0; i < 25; i++) await gerar();
   const p1 = await (await chamar('/api/imagens')).json();
   assert.equal(p1.imagens.length, 24);
@@ -170,7 +171,7 @@ test('melhora a descrição, limpa o texto e não publica nada', async () => {
   let recebido;
   const original = texto;
   texto = async (entrada) => { recebido = entrada.messages.at(-1).content; return original(); };
-  assert.deepEqual(await (await melhorar()).json(), { prompt: 'Um gato laranja ao sol' });
+  assert.equal((await (await melhorar()).json()).prompt, 'Um gato laranja ao sol');
   assert.equal(recebido, '<ideia>gato</ideia>');
   assert.equal(total(), 0);
 
@@ -256,6 +257,56 @@ test('admin vê a denunciada, remove e libera de volta', async () => {
   assert.equal(await naGaleria(), 2);
   assert.equal((await lista('todas')).length, 2);
   assert.equal((await avaliar('toString')).status, 404);
+});
+
+const uso = async (ip) => (await chamar('/api/uso', { ip })).json();
+const melhorar = (ip) => chamar('/api/melhorar', { method: 'POST', corpo: { prompt: 'um gato', token: 't' }, ip });
+
+test('limita imagens por conexão, mesmo com pedidos simultâneos', async () => {
+  env.LIMITE_IMAGENS = '3';
+  const status = (await Promise.all(Array.from({ length: 6 }, () => gerar({}, { ip: '1.1.1.1' })))).map((r) => r.status);
+  assert.deepEqual(status.sort(), [200, 200, 200, 429, 429, 429]);
+  assert.equal(total(), 3);
+  // Trocar o código do navegador não renova o limite; outra conexão tem o dela.
+  assert.equal((await gerar({}, { ip: '1.1.1.1', autor: BIA })).status, 429);
+  assert.equal((await gerar({}, { ip: '2.2.2.2' })).status, 200);
+  assert.equal((await uso('1.1.1.1')).imagens.restam, 0);
+  assert.equal((await uso('2.2.2.2')).imagens.restam, 2);
+  assert.ok(!JSON.stringify(env.DB.db.prepare('SELECT * FROM uso').all()).includes('1.1.1.1'));
+});
+
+test('melhorias têm limite próprio', async () => {
+  env.LIMITE_MELHORIAS = '1';
+  const r = await melhorar('1.1.1.1');
+  assert.deepEqual((await r.json()).uso.melhorias, { restam: 0, limite: 1 });
+  assert.equal((await melhorar('1.1.1.1')).status, 429);
+  assert.equal((await gerar({}, { ip: '1.1.1.1' })).status, 200);
+});
+
+test('falha da IA devolve o uso; descrição reprovada conta', async () => {
+  imagem = async () => { throw new Error('fora do ar'); };
+  assert.equal((await gerar()).status, 502);
+  assert.deepEqual(await uso(), { imagens: { restam: 10, limite: 10 }, melhorias: { restam: 20, limite: 20 }, cotaRestante: 100 });
+  filtro = async () => ({ response: 'unsafe' });
+  assert.equal((await gerar()).status, 422);
+  assert.equal((await uso()).imagens.restam, 9);
+});
+
+test('cota do site: soma o gasto e zera quando a Cloudflare recusa', async () => {
+  await gerar({ qualidade: 'boa' }, { ip: '1.1.1.1' });
+  assert.equal((await uso('2.2.2.2')).cotaRestante, 99);
+  imagem = async () => { throw new Error('3036: daily free allocation'); };
+  assert.equal((await gerar()).status, 429);
+  assert.equal((await gerar()).status, 429);
+  assert.equal((await uso()).cotaRestante, 0);
+  assert.equal((await uso()).imagens.restam, 10);
+});
+
+test('uso de dias anteriores não conta e é apagado', async () => {
+  env.DB.db.exec("INSERT INTO uso (dia, origem, imagens, neurons) VALUES ('2020-01-01', 'x', 10, 9000)");
+  assert.equal((await uso()).cotaRestante, 100);
+  await gerar();
+  assert.equal(env.DB.db.prepare("SELECT count(*) n FROM uso WHERE dia = '2020-01-01'").get().n, 0);
 });
 
 test('recusa outra origem, prompt e autor inválidos', async () => {

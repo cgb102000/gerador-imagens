@@ -37,6 +37,8 @@ export const gerarImagem = (pedido) =>
 export const melhorarDescricao = (prompt, token) =>
   pedir('/api/melhorar', { method: 'POST', body: JSON.stringify({ prompt, token }) });
 
+export const consultarUso = () => pedir('/api/uso');
+
 export function listarImagens({ minhas, antes }) {
   const busca = new URLSearchParams();
   if (minhas) busca.set('minhas', '1');

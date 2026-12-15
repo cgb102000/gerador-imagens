@@ -125,9 +125,11 @@ Ela some da galeria na hora. Quem já a abriu pode continuar vendo por até 1 ho
 
 ## Limites do plano grátis
 
-- **Geração:** 10.000 neurons por dia, somando todos os visitantes. Não há limite por pessoa, então alguém pode usar a cota inteira. A renovação é às 21h de Brasília.
+- **Geração:** 10.000 neurons por dia, somando todos os visitantes. A renovação é às 21h de Brasília.
+- **Por conexão:** 10 imagens e 20 melhorias de descrição por dia. Quem usa a mesma internet divide o limite. Para mudar, edite `LIMITE_IMAGENS` e `LIMITE_MELHORIAS` em `api/wrangler.jsonc` e publique a API. Se a IA falhar, o uso é devolvido; descrição reprovada pelo filtro conta.
+- **Contador do site:** a porcentagem na tela é uma estimativa pelo gasto médio de cada ação.
 - **Banco:** 500 MB. As imagens ficam nele; quando encher, apague as antigas ou mova os arquivos para o Cloudflare R2.
 
 ## Privacidade
 
-Imagens e descrições são públicas. Não há cadastro: cada navegador recebe um código aleatório, e o banco guarda só o hash dele. Nas denúncias, o banco guarda um hash do endereço de rede, para contar cada conexão uma vez. Limpar os dados do navegador desliga a pessoa do próprio histórico, mas as imagens continuam na galeria.
+Imagens e descrições são públicas. Não há cadastro: cada navegador recebe um código aleatório, e o banco guarda só o hash dele. Nas denúncias, o banco guarda um hash do endereço de rede, para contar cada conexão uma vez. O limite diário usa outro hash, que muda todo dia e é apagado no primeiro uso do dia seguinte. Limpar os dados do navegador desliga a pessoa do próprio histórico, mas as imagens continuam na galeria.
