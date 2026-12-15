@@ -7,7 +7,8 @@ Site gratuito para gerar imagens com IA, com galeria pública e histórico por n
 | `site/` | React, Vite e Ant Design | GitHub Pages |
 | `api/` | JavaScript | Cloudflare Workers |
 | Banco | D1 (SQLite) | Cloudflare |
-| Modelos | `flux-1-schnell` e `flux-2-klein-4b` | Cloudflare Workers AI |
+| Imagens | `flux-1-schnell` e `flux-2-klein-4b` | Cloudflare Workers AI |
+| Melhorar descrição | `mistral-small-3.1-24b-instruct` | Cloudflare Workers AI |
 
 ## Opções de geração
 

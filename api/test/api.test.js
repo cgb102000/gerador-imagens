@@ -31,6 +31,7 @@ let env;
 let captchaOk;
 let filtro;
 let imagem;
+let texto;
 globalThis.fetch = async () => Response.json({ success: captchaOk });
 console.error = () => {};
 
@@ -38,9 +39,15 @@ beforeEach(() => {
   captchaOk = true;
   filtro = async () => ({ response: 'safe' });
   imagem = async () => ({ image: 'QUJD' });
+  texto = async () => ({ response: '"Um gato laranja\nao sol"' });
   env = {
     DB: criarD1(),
-    AI: { run: (modelo, entrada) => (modelo.includes('guard') ? filtro() : imagem(modelo, entrada)) },
+    AI: {
+      run: (modelo, entrada) => {
+        if (modelo.includes('guard')) return filtro();
+        return modelo.includes('mistral') ? texto(entrada) : imagem(modelo, entrada);
+      },
+    },
     ORIGENS_PERMITIDAS: ORIGEM,
     TURNSTILE_SECRET: 'x',
   };
@@ -155,6 +162,22 @@ test('recusa opção desconhecida', async () => {
   for (const extra of [{ estilo: 'x' }, { formato: 'x' }, { qualidade: 'toString' }, { estilo: null }]) {
     assert.equal((await gerar(extra)).status, 400);
   }
+});
+
+test('melhora a descrição, limpa o texto e não publica nada', async () => {
+  const melhorar = (corpo) => chamar('/api/melhorar', { method: 'POST', corpo: { prompt: 'gato', token: 't', ...corpo } });
+  let recebido;
+  const original = texto;
+  texto = async (entrada) => { recebido = entrada.messages.at(-1).content; return original(); };
+  assert.deepEqual(await (await melhorar()).json(), { prompt: 'Um gato laranja ao sol' });
+  assert.equal(recebido, '<ideia>gato</ideia>');
+  assert.equal(total(), 0);
+
+  assert.equal((await melhorar({ token: '' })).status, 400);
+  texto = async () => ({ response: '' });
+  const falha = await melhorar();
+  assert.equal(falha.status, 502);
+  assert.match((await falha.json()).mensagem, /melhorar a descrição/);
 });
 
 test('recusa outra origem, prompt e autor inválidos', async () => {

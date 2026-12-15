@@ -1,7 +1,7 @@
-import { BulbOutlined, ReloadOutlined } from '@ant-design/icons';
+import { BulbOutlined, HighlightOutlined, ReloadOutlined, UndoOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Flex, Form, Image, Input, Radio, Segmented, Spin, Tabs, Typography } from 'antd';
 import { useRef, useState } from 'react';
-import { gerarImagem, urlArquivo } from './api.js';
+import { gerarImagem, melhorarDescricao, urlArquivo } from './api.js';
 import Galeria from './Galeria.jsx';
 import { ESTILOS, FORMATOS, PADRAO, QUALIDADES, sortearIdeia } from './opcoes.js';
 import Turnstile from './Turnstile.jsx';
@@ -11,6 +11,9 @@ export default function Pagina() {
   const [opcoes, setOpcoes] = useState(PADRAO);
   const [token, setToken] = useState(null);
   const [gerando, setGerando] = useState(false);
+  const [melhorando, setMelhorando] = useState(false);
+  // Guarda o texto da pessoa para desfazer a melhoria.
+  const [original, setOriginal] = useState(null);
   const [erro, setErro] = useState(null);
   const [imagem, setImagem] = useState(null);
   const turnstile = useRef(null);
@@ -20,10 +23,31 @@ export default function Pagina() {
   // Retrato e paisagem só existem no modelo da qualidade "Melhor".
   const quadrado = opcoes.formato === 'quadrado';
   const qualidade = quadrado ? opcoes.qualidade : 'melhor';
-  const pronto = prompt.trim().length >= 3 && token && !gerando;
+  const pronto = prompt.trim().length >= 3 && token && !gerando && !melhorando;
+
+  const escrever = (texto) => {
+    setPrompt(texto);
+    setOriginal(null);
+  };
+
+  const melhorar = async () => {
+    if (!pronto) return;
+    setMelhorando(true);
+    setErro(null);
+    try {
+      const { prompt: novo } = await melhorarDescricao(prompt.trim(), token);
+      setPrompt(novo);
+      setOriginal(prompt);
+    } catch (e) {
+      setErro(e.message);
+    } finally {
+      setMelhorando(false);
+      turnstile.current?.renovar();
+    }
+  };
 
   const gerar = async (pedido) => {
-    if (!token || gerando || pedido.prompt.length < 3) return;
+    if (!token || gerando || melhorando || pedido.prompt.length < 3) return;
     setGerando(true);
     setErro(null);
     try {
@@ -41,7 +65,7 @@ export default function Pagina() {
   });
 
   const usarIdeia = (item) => {
-    setPrompt(item.prompt);
+    escrever(item.prompt);
     setOpcoes({ estilo: item.estilo, formato: item.formato, qualidade: item.qualidade });
     window.scrollTo({ top: 0, behavior: 'smooth' });
     campo.current?.focus({ preventScroll: true });
@@ -64,16 +88,25 @@ export default function Pagina() {
               label="O que você quer ver?"
               htmlFor="prompt"
               extra={(
-                <Button type="link" size="small" icon={<BulbOutlined />} className="surpresa" onClick={() => setPrompt(sortearIdeia(prompt))}>
-                  Surpreenda-me
-                </Button>
+                <Flex wrap gap="4px 16px" className="ajudas">
+                  <Button type="link" size="small" icon={<BulbOutlined />} disabled={melhorando} onClick={() => escrever(sortearIdeia(prompt))}>
+                    Surpreenda-me
+                  </Button>
+                  <Button type="link" size="small" icon={<HighlightOutlined />} loading={melhorando} disabled={!pronto && !melhorando} onClick={melhorar}>
+                    {melhorando ? 'Melhorando…' : 'Melhorar descrição'}
+                  </Button>
+                  {original !== null && (
+                    <Button type="link" size="small" icon={<UndoOutlined />} onClick={() => escrever(original)}>Desfazer</Button>
+                  )}
+                </Flex>
               )}
             >
               <Input.TextArea
                 id="prompt"
                 ref={campo}
                 value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
+                readOnly={melhorando}
+                onChange={(e) => escrever(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) gerarFormulario(); }}
                 placeholder="Um farol numa ilha ao pôr do sol"
                 maxLength={1000}
@@ -127,7 +160,7 @@ export default function Pagina() {
             {!gerando && !imagem && <Typography.Text type="secondary">Sua imagem aparece aqui</Typography.Text>}
           </div>
           {imagem && (
-            <Button icon={<ReloadOutlined />} disabled={!token || gerando} onClick={gerarVariacao}>Gerar variação</Button>
+            <Button icon={<ReloadOutlined />} disabled={!token || gerando || melhorando} onClick={gerarVariacao}>Gerar variação</Button>
           )}
         </Flex>
       </div>

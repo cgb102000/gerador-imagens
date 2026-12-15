@@ -1,4 +1,5 @@
 import { gerarImagem, promptPermitido } from './ia.js';
+import { melhorarDescricao } from './melhorar.js';
 import { lerOpcoes } from './opcoes.js';
 
 const PROMPT_MIN = 3;
@@ -50,7 +51,7 @@ async function validarTurnstile(env, token, ip) {
   }
 }
 
-async function chamarIa(acao) {
+async function chamarIa(acao, falha = 'Não foi possível gerar essa imagem. Mude a descrição ou tente mais tarde.') {
   try {
     return await acao();
   } catch (erro) {
@@ -58,17 +59,32 @@ async function chamarIa(acao) {
     if (/3036|daily free allocation/i.test(String(erro?.message))) {
       throw new ErroApi(429, 'cota', 'As imagens gratuitas de hoje acabaram. A cota renova às 21h (horário de Brasília).');
     }
-    throw new ErroApi(502, 'modelo', 'Não foi possível gerar essa imagem. Mude a descrição ou tente mais tarde.');
+    throw new ErroApi(502, 'modelo', falha);
   }
 }
 
-async function gerar(request, env) {
-  const autor = await lerAutor(request);
+async function lerPedido(request) {
   const corpo = await request.json().catch(() => null);
   const prompt = typeof corpo?.prompt === 'string' ? corpo.prompt.trim() : '';
   if (prompt.length < PROMPT_MIN || prompt.length > PROMPT_MAX) {
     throw new ErroApi(400, 'prompt', `A descrição precisa ter de ${PROMPT_MIN} a ${PROMPT_MAX} caracteres.`);
   }
+  return { corpo, prompt };
+}
+
+async function melhorar(request, env) {
+  const { corpo, prompt } = await lerPedido(request);
+  await validarTurnstile(env, corpo.token, request.headers.get('CF-Connecting-IP'));
+  const texto = await chamarIa(
+    () => melhorarDescricao(env, prompt),
+    'Não foi possível melhorar a descrição agora. Você pode gerar com o seu texto mesmo.',
+  );
+  return { prompt: texto.slice(0, PROMPT_MAX) };
+}
+
+async function gerar(request, env) {
+  const autor = await lerAutor(request);
+  const { corpo, prompt } = await lerPedido(request);
   const opcoes = lerOpcoes(corpo);
   if (!opcoes) throw new ErroApi(400, 'opcoes', 'Opção de estilo, formato ou qualidade inválida.');
   await validarTurnstile(env, corpo.token, request.headers.get('CF-Connecting-IP'));
@@ -155,6 +171,7 @@ export default {
       let corpo;
       if (url.pathname === '/api/imagens' && request.method === 'GET') corpo = await listar(request, env, url);
       else if (url.pathname === '/api/imagens' && request.method === 'POST') corpo = await gerar(request, env);
+      else if (url.pathname === '/api/melhorar' && request.method === 'POST') corpo = await melhorar(request, env);
       else if (umaImagem && request.method === 'DELETE') corpo = await excluir(request, env, Number(umaImagem[1]));
       else throw new ErroApi(404, 'rota', 'Rota não encontrada.');
       return Response.json(corpo, { headers });
