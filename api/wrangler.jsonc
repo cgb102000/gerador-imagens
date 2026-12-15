@@ -8,7 +8,7 @@
     {
       "binding": "DB",
       "database_name": "gerador-imagens",
-      "database_id": "COLE_AQUI_O_ID_DO_BANCO",
+      "database_id": "3729c69a-0ae8-485f-84dc-574041ef8fa4",
       "migrations_dir": "migrations"
     }
   ],
