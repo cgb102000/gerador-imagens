@@ -72,11 +72,24 @@ No repositório do GitHub:
 
 ## Moderação
 
-Um filtro (`llama-guard-3-8b`) avalia cada descrição antes de gerar, mas nenhum filtro acerta sempre. Para tirar uma imagem do ar, dentro de `api/`:
+- **Filtro:** o `llama-guard-3-8b` avalia cada descrição antes de gerar, mas nenhum filtro acerta sempre.
+- **Denúncias:** com 3 denúncias de conexões diferentes, a imagem sai da galeria até você avaliar.
 
-```bash
-npx wrangler d1 execute DB --remote --command "SELECT id, prompt FROM imagens ORDER BY id DESC LIMIT 20"
-npx wrangler d1 execute DB --remote --command "UPDATE imagens SET oculta = 1 WHERE id = 123"
+Rode os comandos abaixo no console do D1, no painel da Cloudflare, ou com `npx wrangler d1 execute DB --remote --command "..."` dentro de `api/`.
+
+Ver as imagens denunciadas:
+
+```sql
+SELECT i.id, i.prompt, i.oculta, i.revisada, count(*) AS denuncias, group_concat(d.motivo) AS motivos
+FROM denuncias d JOIN imagens i ON i.id = d.imagem_id
+GROUP BY i.id ORDER BY denuncias DESC;
+```
+
+Liberar (novas denúncias não a escondem mais) ou tirar do ar:
+
+```sql
+UPDATE imagens SET oculta = 0, revisada = 1 WHERE id = 123;
+UPDATE imagens SET oculta = 1 WHERE id = 123;
 ```
 
 Ela some da galeria na hora. Quem já a abriu pode continuar vendo por até 1 hora, pelo cache do navegador.
@@ -88,4 +101,4 @@ Ela some da galeria na hora. Quem já a abriu pode continuar vendo por até 1 ho
 
 ## Privacidade
 
-Imagens e descrições são públicas. Não há cadastro: cada navegador recebe um código aleatório, e o banco guarda só o hash dele. Limpar os dados do navegador desliga a pessoa do próprio histórico, mas as imagens continuam na galeria.
+Imagens e descrições são públicas. Não há cadastro: cada navegador recebe um código aleatório, e o banco guarda só o hash dele. Nas denúncias, o banco guarda um hash do endereço de rede, para contar cada conexão uma vez. Limpar os dados do navegador desliga a pessoa do próprio histórico, mas as imagens continuam na galeria.

@@ -1,8 +1,16 @@
-import { DeleteOutlined, DownloadOutlined, EditOutlined } from '@ant-design/icons';
-import { Alert, App, Button, Card, Empty, Flex, Image, Popconfirm, Skeleton, Tooltip, Typography } from 'antd';
+import { DeleteOutlined, DownloadOutlined, EditOutlined, FlagOutlined } from '@ant-design/icons';
+import { Alert, App, Button, Card, Empty, Flex, Image, Modal, Popconfirm, Radio, Skeleton, Tooltip, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
-import { excluirImagem, listarImagens, urlArquivo } from './api.js';
+import { denunciarImagem, excluirImagem, listarImagens, urlArquivo } from './api.js';
 import { nomeEstilo } from './opcoes.js';
+
+const MOTIVOS = [
+  { value: 'sexual', label: 'Conteúdo sexual' },
+  { value: 'violencia', label: 'Violência ou crueldade' },
+  { value: 'odio', label: 'Ódio ou discriminação' },
+  { value: 'pessoa', label: 'Expõe uma pessoa real' },
+  { value: 'outro', label: 'Outro motivo' },
+];
 
 async function baixar(id) {
   const resposta = await fetch(urlArquivo(id));
@@ -21,6 +29,7 @@ export default function Galeria({ minhas, onUsarIdeia }) {
   const [temMais, setTemMais] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState(null);
+  const [denuncia, setDenuncia] = useState(null); // { id, motivo, enviando }
 
   const carregar = useCallback(async (antes) => {
     setCarregando(true);
@@ -45,6 +54,20 @@ export default function Galeria({ minhas, onUsarIdeia }) {
       message.success('Imagem excluída');
     } catch (e) {
       message.error(e.message);
+    }
+  };
+
+  const denunciar = async () => {
+    const { id, motivo } = denuncia;
+    setDenuncia((atual) => ({ ...atual, enviando: true }));
+    try {
+      await denunciarImagem(id, motivo);
+      setImagens((atuais) => atuais.filter((i) => i.id !== id));
+      message.success('Denúncia enviada. Obrigado por avisar!');
+      setDenuncia(null);
+    } catch (e) {
+      message.error(e.message);
+      setDenuncia((atual) => atual && { ...atual, enviando: false });
     }
   };
 
@@ -76,6 +99,11 @@ export default function Galeria({ minhas, onUsarIdeia }) {
                   <Tooltip title="Baixar">
                     <Button type="text" aria-label="Baixar imagem" icon={<DownloadOutlined />} onClick={() => baixar(id).catch((e) => message.error(e.message))} />
                   </Tooltip>
+                  {!minhas && (
+                    <Tooltip title="Denunciar">
+                      <Button type="text" aria-label="Denunciar imagem" icon={<FlagOutlined />} onClick={() => setDenuncia({ id, motivo: null })} />
+                    </Tooltip>
+                  )}
                   {minhas && (
                     <Popconfirm title="Excluir esta imagem?" description="Ela sai também da galeria pública." okText="Excluir" cancelText="Cancelar" onConfirm={() => excluir(id)}>
                       <Button type="text" danger aria-label="Excluir imagem" icon={<DeleteOutlined />} />
@@ -87,6 +115,25 @@ export default function Galeria({ minhas, onUsarIdeia }) {
           ))}
         </div>
       </Image.PreviewGroup>
+      <Modal
+        title="Denunciar imagem"
+        open={denuncia !== null}
+        okText="Denunciar"
+        cancelText="Cancelar"
+        okButtonProps={{ danger: true, disabled: !denuncia?.motivo }}
+        confirmLoading={denuncia?.enviando}
+        onOk={denunciar}
+        onCancel={() => setDenuncia(null)}
+      >
+        <Typography.Paragraph type="secondary">Por que essa imagem não deveria estar na galeria?</Typography.Paragraph>
+        <Radio.Group
+          vertical
+          aria-label="Motivo da denúncia"
+          options={MOTIVOS}
+          value={denuncia?.motivo}
+          onChange={(e) => setDenuncia((atual) => ({ ...atual, motivo: e.target.value }))}
+        />
+      </Modal>
       {erro && <Alert type="error" showIcon title={erro} style={{ marginTop: 16 }} />}
       {temMais && (
         <Flex justify="center" style={{ marginTop: 24 }}>

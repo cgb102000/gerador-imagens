@@ -1,3 +1,4 @@
+import { motivoValido, registrarDenuncia } from './denuncias.js';
 import { gerarImagem, promptPermitido } from './ia.js';
 import { melhorarDescricao } from './melhorar.js';
 import { lerOpcoes } from './opcoes.js';
@@ -128,9 +129,20 @@ async function excluir(request, env, id) {
     .bind(id, await lerAutor(request)).first();
   if (!linha) throw new ErroApi(404, 'imagem', 'Imagem não encontrada.');
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM denuncias WHERE imagem_id = ?').bind(id),
     env.DB.prepare('DELETE FROM arquivos WHERE imagem_id = ?').bind(id),
     env.DB.prepare('DELETE FROM imagens WHERE id = ?').bind(id),
   ]);
+  return { ok: true };
+}
+
+async function denunciar(request, env, id) {
+  if (!env.TURNSTILE_SECRET) throw new Error('Configure TURNSTILE_SECRET');
+  const corpo = await request.json().catch(() => null);
+  if (!motivoValido(corpo?.motivo)) throw new ErroApi(400, 'motivo', 'Escolha o motivo da denúncia.');
+  const linha = await env.DB.prepare('SELECT id FROM imagens WHERE id = ? AND oculta = 0').bind(id).first();
+  if (!linha) throw new ErroApi(404, 'imagem', 'Essa imagem já saiu da galeria.');
+  await registrarDenuncia(env, id, corpo.motivo, request.headers.get('CF-Connecting-IP') ?? 'local');
   return { ok: true };
 }
 
@@ -168,11 +180,13 @@ export default {
 
     try {
       const umaImagem = url.pathname.match(/^\/api\/imagens\/(\d+)$/);
+      const denuncia = url.pathname.match(/^\/api\/imagens\/(\d+)\/denuncias$/);
       let corpo;
       if (url.pathname === '/api/imagens' && request.method === 'GET') corpo = await listar(request, env, url);
       else if (url.pathname === '/api/imagens' && request.method === 'POST') corpo = await gerar(request, env);
       else if (url.pathname === '/api/melhorar' && request.method === 'POST') corpo = await melhorar(request, env);
       else if (umaImagem && request.method === 'DELETE') corpo = await excluir(request, env, Number(umaImagem[1]));
+      else if (denuncia && request.method === 'POST') corpo = await denunciar(request, env, Number(denuncia[1]));
       else throw new ErroApi(404, 'rota', 'Rota não encontrada.');
       return Response.json(corpo, { headers });
     } catch (erro) {

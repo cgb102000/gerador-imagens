@@ -40,4 +40,6 @@ export function listarImagens({ minhas, antes }) {
 }
 
 export const excluirImagem = (id) => pedir(`/api/imagens/${id}`, { method: 'DELETE' });
+export const denunciarImagem = (id, motivo) =>
+  pedir(`/api/imagens/${id}/denuncias`, { method: 'POST', body: JSON.stringify({ motivo }) });
 export const urlArquivo = (id) => `${BASE}/api/imagens/${id}/arquivo`;

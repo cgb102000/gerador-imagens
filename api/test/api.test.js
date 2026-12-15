@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, test } from 'node:test';
+import { redeDoIp } from '../src/denuncias.js';
 import worker from '../src/index.js';
 
 const ORIGEM = 'https://exemplo.github.io';
@@ -53,10 +54,10 @@ beforeEach(() => {
   };
 });
 
-const chamar = (caminho, { method = 'GET', autor = ANA, origem = ORIGEM, corpo } = {}) =>
+const chamar = (caminho, { method = 'GET', autor = ANA, origem = ORIGEM, corpo, ip } = {}) =>
   worker.fetch(new Request(`https://api${caminho}`, {
     method,
-    headers: { ...(origem && { Origin: origem }), ...(autor && { 'X-Autor': autor }) },
+    headers: { ...(origem && { Origin: origem }), ...(autor && { 'X-Autor': autor }), ...(ip && { 'CF-Connecting-IP': ip }) },
     body: corpo && JSON.stringify(corpo),
   }), env);
 const gerar = (extra = {}, opcoes = {}) =>
@@ -178,6 +179,42 @@ test('melhora a descrição, limpa o texto e não publica nada', async () => {
   const falha = await melhorar();
   assert.equal(falha.status, 502);
   assert.match((await falha.json()).mensagem, /melhorar a descrição/);
+});
+
+const denunciar = (ip, motivo = 'odio', id = 1) =>
+  chamar(`/api/imagens/${id}/denuncias`, { method: 'POST', corpo: { motivo }, ip });
+const naGaleria = async () => (await (await chamar('/api/imagens')).json()).imagens.length;
+
+test('esconde após 3 denúncias de conexões diferentes; repetir não conta', async () => {
+  await gerar();
+  for (const ip of ['1.1.1.1', '1.1.1.1', '1.1.1.1', '2.2.2.2']) assert.equal((await denunciar(ip)).status, 200);
+  assert.equal(await naGaleria(), 1);
+  await denunciar('3.3.3.3');
+  assert.equal(await naGaleria(), 0);
+  assert.equal((await denunciar('4.4.4.4')).status, 404);
+  assert.ok(!JSON.stringify(env.DB.db.prepare('SELECT * FROM denuncias').all()).includes('1.1.1.1'));
+});
+
+test('imagem revisada pelo dono não é escondida de novo', async () => {
+  await gerar();
+  env.DB.db.exec('UPDATE imagens SET revisada = 1');
+  for (const ip of ['1.1.1.1', '2.2.2.2', '3.3.3.3']) await denunciar(ip);
+  assert.equal(await naGaleria(), 1);
+});
+
+test('denúncia exige motivo válido e some ao excluir a imagem', async () => {
+  await gerar();
+  assert.equal((await denunciar('1.1.1.1', 'x')).status, 400);
+  assert.equal((await denunciar('1.1.1.1', 'odio', 99)).status, 404);
+  await denunciar('1.1.1.1');
+  assert.equal((await chamar('/api/imagens/1', { method: 'DELETE' })).status, 200);
+  assert.equal(env.DB.db.prepare('SELECT count(*) n FROM denuncias').get().n, 0);
+});
+
+test('endereços IPv6 da mesma rede contam como um', () => {
+  assert.equal(redeDoIp('2001:db8:1:2:aaaa::1'), redeDoIp('2001:0db8:1:2:bbbb:1:2:3'));
+  assert.notEqual(redeDoIp('2001:db8:1:2::1'), redeDoIp('2001:db8:1:3::1'));
+  assert.equal(redeDoIp('2001:db8::1'), '2001:db8:0:0');
 });
 
 test('recusa outra origem, prompt e autor inválidos', async () => {
