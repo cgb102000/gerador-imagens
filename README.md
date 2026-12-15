@@ -1,0 +1,78 @@
+# Gerador de imagens
+
+Site gratuito para gerar imagens com IA, com galeria pública e histórico por navegador.
+
+| Parte | Tecnologia | Onde roda |
+|---|---|---|
+| `site/` | React, Vite e Ant Design | GitHub Pages |
+| `api/` | JavaScript | Cloudflare Workers |
+| Banco | D1 (SQLite) | Cloudflare |
+| Modelo | `flux-1-schnell` | Cloudflare Workers AI |
+
+## Rodar no computador
+
+Precisa do Node 22.19 ou mais novo. Não exige conta na Cloudflare: a IA é simulada e o banco é um SQLite local.
+
+```bash
+npm install
+cp api/.dev.vars.example api/.dev.vars
+npm run dev:api     # em um terminal
+npm run dev:site    # em outro
+```
+
+Abra http://localhost:5173. Para ver o filtro de conteúdo agindo, use a palavra "proibido" na descrição.
+
+Testes: `npm test`.
+
+## Publicar
+
+### 1. Banco e API (Cloudflare)
+
+```bash
+cd api
+npx wrangler login
+npx wrangler d1 create gerador-imagens
+```
+
+1. Copie o `database_id` que aparecer para `api/wrangler.jsonc`.
+2. Confira `ORIGENS_PERMITIDAS` no mesmo arquivo. É só `https://usuario.github.io`, sem o nome do repositório.
+3. No painel da Cloudflare, em **Turnstile**, crie um widget para o domínio `usuario.github.io`. Ele gera uma *site key* (pública) e uma *secret key*.
+4. Crie as tabelas, publique e cadastre a *secret key*:
+
+```bash
+npm run db:migrar
+npm run deploy
+npx wrangler secret put TURNSTILE_SECRET
+```
+
+O deploy mostra o endereço da API, algo como `https://gerador-imagens-api.SEU-SUBDOMINIO.workers.dev`.
+
+### 2. Site (GitHub Pages)
+
+No repositório do GitHub:
+
+1. **Settings > Pages > Source**: GitHub Actions.
+2. **Settings > Secrets and variables > Actions > Variables**:
+   - `VITE_API_URL`: o endereço da API.
+   - `VITE_TURNSTILE_SITE_KEY`: a *site key* do Turnstile.
+3. Envie para a branch `main`. O workflow testa, compila e publica.
+
+## Moderação
+
+Um filtro (`llama-guard-3-8b`) avalia cada descrição antes de gerar, mas nenhum filtro acerta sempre. Para tirar uma imagem do ar, dentro de `api/`:
+
+```bash
+npx wrangler d1 execute DB --remote --command "SELECT id, prompt FROM imagens ORDER BY id DESC LIMIT 20"
+npx wrangler d1 execute DB --remote --command "UPDATE imagens SET oculta = 1 WHERE id = 123"
+```
+
+Ela some da galeria na hora. Quem já a abriu pode continuar vendo por até 1 hora, pelo cache do navegador.
+
+## Limites do plano grátis
+
+- **Geração:** 10.000 neurons por dia, somando todos os visitantes. Não há limite por pessoa, então alguém pode usar a cota inteira. A renovação é às 21h de Brasília.
+- **Banco:** 500 MB. As imagens ficam nele; quando encher, apague as antigas ou mova os arquivos para o Cloudflare R2.
+
+## Privacidade
+
+Imagens e descrições são públicas. Não há cadastro: cada navegador recebe um código aleatório, e o banco guarda só o hash dele. Limpar os dados do navegador desliga a pessoa do próprio histórico, mas as imagens continuam na galeria.

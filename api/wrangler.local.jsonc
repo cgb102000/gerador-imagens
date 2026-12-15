@@ -1,0 +1,19 @@
+// Configuração LOCAL: não exige login na Cloudflare e não gasta a cota.
+// Sem o binding de IA, a API devolve uma imagem de exemplo.
+{
+  "name": "gerador-imagens-api-local",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gerador-imagens",
+      "database_id": "local",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "ORIGENS_PERMITIDAS": "http://localhost:5173",
+    "IA_SIMULADA": "1"
+  }
+}

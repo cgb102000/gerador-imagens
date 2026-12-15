@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { beforeEach, test } from 'node:test';
+import worker from '../src/index.js';
+
+const ORIGEM = 'https://exemplo.github.io';
+const ANA = '11111111-1111-4111-8111-111111111111';
+const BIA = '22222222-2222-4222-8222-222222222222';
+const sql = readFileSync(new URL('../migrations/0001_inicial.sql', import.meta.url), 'utf8');
+
+// Imita a API do D1 sobre o SQLite do próprio Node.
+function criarD1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(sql);
+  return {
+    db,
+    prepare: (texto) => ({
+      bind: (...v) => ({
+        first: async () => db.prepare(texto).get(...v) ?? null,
+        all: async () => ({ results: db.prepare(texto).all(...v) }),
+        run: async () => db.prepare(texto).run(...v),
+      }),
+    }),
+    batch: async (comandos) => { for (const c of comandos) await c.run(); },
+  };
+}
+
+let env;
+let captchaOk;
+let filtro;
+let imagem;
+globalThis.fetch = async () => Response.json({ success: captchaOk });
+console.error = () => {};
+
+beforeEach(() => {
+  captchaOk = true;
+  filtro = async () => ({ response: 'safe' });
+  imagem = async () => ({ image: 'QUJD' });
+  env = {
+    DB: criarD1(),
+    AI: { run: (modelo) => (modelo.includes('guard') ? filtro() : imagem()) },
+    ORIGENS_PERMITIDAS: ORIGEM,
+    TURNSTILE_SECRET: 'x',
+  };
+});
+
+const chamar = (caminho, { method = 'GET', autor = ANA, origem = ORIGEM, corpo } = {}) =>
+  worker.fetch(new Request(`https://api${caminho}`, {
+    method,
+    headers: { ...(origem && { Origin: origem }), ...(autor && { 'X-Autor': autor }) },
+    body: corpo && JSON.stringify(corpo),
+  }), env);
+const gerar = (extra = {}, opcoes = {}) =>
+  chamar('/api/imagens', { method: 'POST', corpo: { prompt: 'um gato', token: 't', ...extra }, ...opcoes });
+const total = () => env.DB.db.prepare('SELECT count(*) n FROM imagens').get().n;
+
+test('gera, grava e serve o arquivo', async () => {
+  const r = await gerar();
+  assert.equal(r.status, 200);
+  const { id } = (await r.json()).imagem;
+  const a = await chamar(`/api/imagens/${id}/arquivo`, { origem: null, autor: null });
+  assert.equal(a.headers.get('Content-Type'), 'image/jpeg');
+  assert.equal(await a.text(), 'ABC');
+});
+
+test('galeria mostra todas; histórico só as do navegador', async () => {
+  await gerar();
+  await gerar({ prompt: 'um cachorro' }, { autor: BIA });
+  const todas = await (await chamar('/api/imagens', { autor: null })).json();
+  assert.deepEqual(todas.imagens.map((i) => i.prompt), ['um cachorro', 'um gato']);
+  assert.ok(!JSON.stringify(todas).includes('autor'));
+  const minhas = await (await chamar('/api/imagens?minhas=1')).json();
+  assert.deepEqual(minhas.imagens.map((i) => i.prompt), ['um gato']);
+});
+
+test('pagina sem repetir nem pular', async () => {
+  for (let i = 0; i < 25; i++) await gerar();
+  const p1 = await (await chamar('/api/imagens')).json();
+  assert.equal(p1.imagens.length, 24);
+  assert.equal(p1.temMais, true);
+  const p2 = await (await chamar(`/api/imagens?antes=${p1.imagens.at(-1).id}`)).json();
+  assert.deepEqual([p2.imagens.length, p2.temMais], [1, false]);
+});
+
+test('só o autor exclui, e o arquivo some junto', async () => {
+  await gerar();
+  assert.equal((await chamar('/api/imagens/1', { method: 'DELETE', autor: BIA })).status, 404);
+  assert.equal(total(), 1);
+  assert.equal((await chamar('/api/imagens/1', { method: 'DELETE' })).status, 200);
+  assert.equal(env.DB.db.prepare('SELECT count(*) n FROM arquivos').get().n, 0);
+});
+
+test('imagem oculta sai da galeria e do link direto', async () => {
+  await gerar();
+  env.DB.db.exec('UPDATE imagens SET oculta = 1');
+  assert.equal((await (await chamar('/api/imagens')).json()).imagens.length, 0);
+  assert.equal((await chamar('/api/imagens/1/arquivo')).status, 404);
+});
+
+test('filtro reprovado ou com resposta estranha não gera', async () => {
+  let geradas = 0;
+  imagem = async () => { geradas++; return { image: 'QUJD' }; };
+  for (const response of ['unsafe\nS12', '', undefined, { safe: false }]) {
+    filtro = async () => ({ response });
+    assert.equal((await gerar()).status, 422);
+  }
+  assert.equal(geradas, 0);
+});
+
+test('captcha ausente ou reprovado não chama a IA', async () => {
+  let chamadas = 0;
+  filtro = async () => { chamadas++; return { response: 'safe' }; };
+  assert.equal((await gerar({ token: '' })).status, 400);
+  captchaOk = false;
+  assert.equal((await gerar()).status, 403);
+  delete env.TURNSTILE_SECRET;
+  assert.equal((await gerar()).status, 500);
+  assert.equal(chamadas, 0);
+});
+
+test('cota diária esgotada e falha do modelo têm mensagens próprias', async () => {
+  imagem = async () => { throw new Error('3036: You have used up your daily free allocation'); };
+  assert.equal((await gerar()).status, 429);
+  imagem = async () => { throw new Error('outro'); };
+  assert.equal((await gerar()).status, 502);
+  assert.equal(total(), 0);
+});
+
+test('recusa outra origem, prompt e autor inválidos', async () => {
+  assert.equal((await gerar({}, { origem: 'https://outro.com' })).status, 403);
+  assert.equal((await gerar({ prompt: 'a' })).status, 400);
+  assert.equal((await gerar({ prompt: 'a'.repeat(1001) })).status, 400);
+  assert.equal((await gerar({}, { autor: 'x' })).status, 400);
+});

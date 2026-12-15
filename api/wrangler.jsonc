@@ -1,0 +1,19 @@
+// Configuração de PRODUÇÃO. O passo a passo está no README.
+{
+  "name": "gerador-imagens-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  "ai": { "binding": "AI" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gerador-imagens",
+      "database_id": "COLE_AQUI_O_ID_DO_BANCO",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // Só a origem: sem o nome do repositório e sem barra no final.
+    "ORIGENS_PERMITIDAS": "https://cgb102000.github.io"
+  }
+}

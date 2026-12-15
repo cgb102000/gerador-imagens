@@ -1,0 +1,19 @@
+:root { color-scheme: light dark; --fundo: #f5f7f6; --moldura: #e6ebe9; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #0e1211; --moldura: #1a211f; } }
+
+body { margin: 0; background: var(--fundo); }
+.pagina { max-width: 1120px; margin: 0 auto; padding: 40px 20px 64px; }
+.criar { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 24px 0 32px; align-items: start; }
+.resultado {
+  aspect-ratio: 1; display: grid; place-items: center; overflow: hidden;
+  background: var(--moldura); border-radius: 10px;
+}
+.resultado img { display: block; width: 100%; }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.grade .ant-card-cover img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.grade .legenda { min-height: 44px; margin-bottom: 8px; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .pagina { padding-top: 24px; }
+  .criar { grid-template-columns: 1fr; }
+}
