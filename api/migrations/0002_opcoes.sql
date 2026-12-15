@@ -1,0 +1,3 @@
+ALTER TABLE imagens ADD COLUMN estilo    TEXT NOT NULL DEFAULT 'nenhum';
+ALTER TABLE imagens ADD COLUMN formato   TEXT NOT NULL DEFAULT 'quadrado';
+ALTER TABLE imagens ADD COLUMN qualidade TEXT NOT NULL DEFAULT 'rapida';

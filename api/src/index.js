@@ -1,8 +1,10 @@
 import { gerarImagem, promptPermitido } from './ia.js';
+import { lerOpcoes } from './opcoes.js';
 
 const PROMPT_MIN = 3;
 const PROMPT_MAX = 1000;
 const POR_PAGINA = 24;
+const CAMPOS = 'id, prompt, estilo, formato, qualidade, criado_em';
 const BYTES_MAX = 1_900_000; // o D1 aceita até 2 MB por linha
 
 class ErroApi extends Error {
@@ -67,17 +69,20 @@ async function gerar(request, env) {
   if (prompt.length < PROMPT_MIN || prompt.length > PROMPT_MAX) {
     throw new ErroApi(400, 'prompt', `A descrição precisa ter de ${PROMPT_MIN} a ${PROMPT_MAX} caracteres.`);
   }
+  const opcoes = lerOpcoes(corpo);
+  if (!opcoes) throw new ErroApi(400, 'opcoes', 'Opção de estilo, formato ou qualidade inválida.');
   await validarTurnstile(env, corpo.token, request.headers.get('CF-Connecting-IP'));
 
   if (!(await chamarIa(() => promptPermitido(env, prompt)))) {
     throw new ErroApi(422, 'conteudo', 'Essa descrição não é permitida na galeria pública. Tente outra ideia.');
   }
-  const { bytes, tipo } = await chamarIa(() => gerarImagem(env, prompt));
+  const { bytes, tipo } = await chamarIa(() => gerarImagem(env, prompt, opcoes));
   if (bytes.length > BYTES_MAX) throw new Error(`Imagem grande demais: ${bytes.length} bytes`);
 
   const imagem = await env.DB.prepare(
-    'INSERT INTO imagens (autor, prompt, tipo) VALUES (?, ?, ?) RETURNING id, prompt, criado_em',
-  ).bind(autor, prompt, tipo).first();
+    `INSERT INTO imagens (autor, prompt, tipo, estilo, formato, qualidade)
+     VALUES (?, ?, ?, ?, ?, ?) RETURNING ${CAMPOS}`,
+  ).bind(autor, prompt, tipo, opcoes.estilo, opcoes.formato, opcoes.qualidade).first();
   try {
     await env.DB.prepare('INSERT INTO arquivos (imagem_id, dados) VALUES (?, ?)')
       .bind(imagem.id, bytes).run();
@@ -96,7 +101,7 @@ async function listar(request, env, url) {
   if (minhas) valores.push(await lerAutor(request));
 
   const { results } = await env.DB.prepare(
-    `SELECT id, prompt, criado_em FROM imagens
+    `SELECT ${CAMPOS} FROM imagens
      WHERE oculta = 0 AND id < ?1 ${filtro} ORDER BY id DESC LIMIT ?2`,
   ).bind(...valores).all();
   return { imagens: results.slice(0, POR_PAGINA), temMais: results.length > POR_PAGINA };

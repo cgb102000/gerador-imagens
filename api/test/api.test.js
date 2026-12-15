@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, test } from 'node:test';
 import worker from '../src/index.js';
@@ -7,7 +7,8 @@ import worker from '../src/index.js';
 const ORIGEM = 'https://exemplo.github.io';
 const ANA = '11111111-1111-4111-8111-111111111111';
 const BIA = '22222222-2222-4222-8222-222222222222';
-const sql = readFileSync(new URL('../migrations/0001_inicial.sql', import.meta.url), 'utf8');
+const pasta = new URL('../migrations/', import.meta.url);
+const sql = readdirSync(pasta).sort().map((nome) => readFileSync(new URL(nome, pasta), 'utf8')).join('\n');
 
 // Imita a API do D1 sobre o SQLite do próprio Node.
 function criarD1() {
@@ -39,7 +40,7 @@ beforeEach(() => {
   imagem = async () => ({ image: 'QUJD' });
   env = {
     DB: criarD1(),
-    AI: { run: (modelo) => (modelo.includes('guard') ? filtro() : imagem()) },
+    AI: { run: (modelo, entrada) => (modelo.includes('guard') ? filtro() : imagem(modelo, entrada)) },
     ORIGENS_PERMITIDAS: ORIGEM,
     TURNSTILE_SECRET: 'x',
   };
@@ -125,6 +126,35 @@ test('cota diária esgotada e falha do modelo têm mensagens próprias', async (
   imagem = async () => { throw new Error('outro'); };
   assert.equal((await gerar()).status, 502);
   assert.equal(total(), 0);
+});
+
+test('estilo e qualidade chegam ao modelo, e só a descrição fica na galeria', async () => {
+  let recebido;
+  imagem = async (modelo, entrada) => { recebido = { modelo, ...entrada }; return { image: 'QUJD' }; };
+  const r = await (await gerar({ estilo: 'aquarela', qualidade: 'boa' })).json();
+  assert.match(recebido.modelo, /schnell/);
+  assert.equal(recebido.steps, 8);
+  assert.match(recebido.prompt, /^um gato\. Style: watercolor/);
+  assert.deepEqual([r.imagem.prompt, r.imagem.estilo, r.imagem.qualidade], ['um gato', 'aquarela', 'boa']);
+});
+
+test('retrato usa o modelo que aceita tamanho, mesmo pedindo qualidade rápida', async () => {
+  let recebido;
+  imagem = async (modelo, { multipart }) => {
+    const form = await new Response(multipart.body, { headers: { 'content-type': multipart.contentType } }).formData();
+    recebido = { modelo, ...Object.fromEntries(form) };
+    return { image: 'QUJD' };
+  };
+  const r = await (await gerar({ formato: 'retrato', qualidade: 'rapida' })).json();
+  assert.match(recebido.modelo, /klein/);
+  assert.deepEqual([recebido.width, recebido.height], ['768', '1344']);
+  assert.equal(r.imagem.qualidade, 'melhor');
+});
+
+test('recusa opção desconhecida', async () => {
+  for (const extra of [{ estilo: 'x' }, { formato: 'x' }, { qualidade: 'toString' }, { estilo: null }]) {
+    assert.equal((await gerar(extra)).status, 400);
+  }
 });
 
 test('recusa outra origem, prompt e autor inválidos', async () => {

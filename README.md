@@ -7,7 +7,19 @@ Site gratuito para gerar imagens com IA, com galeria pública e histórico por n
 | `site/` | React, Vite e Ant Design | GitHub Pages |
 | `api/` | JavaScript | Cloudflare Workers |
 | Banco | D1 (SQLite) | Cloudflare |
-| Modelo | `flux-1-schnell` | Cloudflare Workers AI |
+| Modelos | `flux-1-schnell` e `flux-2-klein-4b` | Cloudflare Workers AI |
+
+## Opções de geração
+
+| Opção | Valores |
+|---|---|
+| Estilo | Foto, Aquarela, Anime, 3D, Pixel art, Desenho a lápis, Logo, Cyberpunk ou nenhum |
+| Formato | Quadrado (1024x1024), Retrato (768x1344) ou Paisagem (1344x768) |
+| Qualidade | Rápida (schnell, 4 passos), Boa (schnell, 8 passos) ou Melhor (klein) |
+
+O schnell só gera imagens quadradas, por isso Retrato e Paisagem usam sempre a qualidade Melhor.
+
+Para criar um estilo, adicione a mesma chave em `api/src/opcoes.js` (texto enviado ao modelo) e em `site/src/opcoes.js` (nome do botão).
 
 ## Rodar no computador
 

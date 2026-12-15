@@ -5,10 +5,17 @@ body { margin: 0; background: var(--fundo); }
 .pagina { max-width: 1120px; margin: 0 auto; padding: 40px 20px 64px; }
 .criar { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 24px 0 32px; align-items: start; }
 .resultado {
-  aspect-ratio: 1; display: grid; place-items: center; overflow: hidden;
+  position: relative; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden;
   background: var(--moldura); border-radius: 10px;
 }
-.resultado img { display: block; width: 100%; }
+.resultado .ant-image { position: absolute; inset: 0; width: auto; height: auto; }
+.resultado .ant-image .ant-image-img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.formulario .ant-form-item { margin-bottom: 18px; }
+.formulario .surpresa { padding-inline: 0; margin-top: 4px; }
+.estilos.ant-radio-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.estilos .ant-radio-button-wrapper { border-radius: 999px; border-inline-start-width: 1px; }
+.estilos .ant-radio-button-wrapper::before { display: none; }
+.acoes { white-space: nowrap; }
 .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 .grade .ant-card-cover img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
 .grade .legenda { min-height: 44px; margin-bottom: 8px; overflow-wrap: anywhere; }

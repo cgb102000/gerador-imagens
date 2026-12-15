@@ -26,8 +26,8 @@ async function pedir(caminho, opcoes = {}) {
   return corpo;
 }
 
-export const gerarImagem = (prompt, token) =>
-  pedir('/api/imagens', { method: 'POST', body: JSON.stringify({ prompt, token }) });
+export const gerarImagem = (pedido) =>
+  pedir('/api/imagens', { method: 'POST', body: JSON.stringify(pedido) });
 
 export function listarImagens({ minhas, antes }) {
   const busca = new URLSearchParams();

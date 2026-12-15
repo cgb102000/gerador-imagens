@@ -1,7 +1,8 @@
-import { DeleteOutlined, DownloadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, DownloadOutlined, EditOutlined } from '@ant-design/icons';
 import { Alert, App, Button, Card, Empty, Flex, Image, Popconfirm, Skeleton, Tooltip, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { excluirImagem, listarImagens, urlArquivo } from './api.js';
+import { nomeEstilo } from './opcoes.js';
 
 async function baixar(id) {
   const resposta = await fetch(urlArquivo(id));
@@ -14,7 +15,7 @@ async function baixar(id) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export default function Galeria({ minhas }) {
+export default function Galeria({ minhas, onUsarIdeia }) {
   const { message } = App.useApp();
   const [imagens, setImagens] = useState(null);
   const [temMais, setTemMais] = useState(false);
@@ -59,16 +60,19 @@ export default function Galeria({ minhas }) {
     <>
       <Image.PreviewGroup>
         <div className="grade">
-          {imagens.map(({ id, prompt, criado_em: criadoEm }) => (
+          {imagens.map(({ id, criado_em: criadoEm, ...item }) => (
             <Card
               key={id}
               size="small"
-              cover={<Image src={urlArquivo(id)} alt={prompt} loading="lazy" />}
+              cover={<Image src={urlArquivo(id)} alt={item.prompt} loading="lazy" />}
             >
-              <Typography.Paragraph ellipsis={{ rows: 2, tooltip: prompt }} className="legenda">{prompt}</Typography.Paragraph>
+              <Typography.Paragraph ellipsis={{ rows: 2, tooltip: item.prompt }} className="legenda">{item.prompt}</Typography.Paragraph>
               <Flex justify="space-between" align="center">
-                <Typography.Text type="secondary">{new Date(criadoEm).toLocaleDateString('pt-BR')}</Typography.Text>
-                <span>
+                <Typography.Text type="secondary">{item.estilo === 'nenhum' ? new Date(criadoEm).toLocaleDateString('pt-BR') : nomeEstilo(item.estilo)}</Typography.Text>
+                <span className="acoes">
+                  <Tooltip title="Usar esta ideia">
+                    <Button type="text" aria-label="Usar esta ideia" icon={<EditOutlined />} onClick={() => onUsarIdeia(item)} />
+                  </Tooltip>
                   <Tooltip title="Baixar">
                     <Button type="text" aria-label="Baixar imagem" icon={<DownloadOutlined />} onClick={() => baixar(id).catch((e) => message.error(e.message))} />
                   </Tooltip>
