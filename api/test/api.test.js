@@ -221,13 +221,15 @@ const SENHA = 'senha-bem-comprida-ç1';
 
 test('administração exige a senha certa e fica desligada sem senha forte', async () => {
   const tentar = async (senha) => (await chamar('/api/admin/imagens', { senha })).status;
-  assert.equal(await tentar(SENHA), 401);
+  assert.equal(await tentar(SENHA), 503);
   env.ADMIN_SENHA = SENHA;
   assert.equal(await tentar(SENHA), 200);
   assert.equal(await tentar('errada'), 401);
   assert.equal(await tentar(), 401);
   env.ADMIN_SENHA = 'curta';
-  assert.equal(await tentar('curta'), 401);
+  assert.equal(await tentar('curta'), 503);
+  assert.match((await (await chamar('/api/admin/imagens', { senha: 'curta' })).json()).mensagem, /16 caracteres/);
+  env.ADMIN_SENHA = SENHA;
   await gerar();
   assert.equal((await chamar('/api/admin/imagens/1', { method: 'POST', corpo: { acao: 'remover' } })).status, 401);
   assert.equal((await chamar('/api/admin/imagens/1/arquivo')).status, 401);

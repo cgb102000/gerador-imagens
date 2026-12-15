@@ -1,4 +1,4 @@
-const SENHA_MIN = 16;
+export const SENHA_MIN = 16;
 const POR_PAGINA = 24;
 
 const FILTROS = {
@@ -14,10 +14,12 @@ async function resumo(texto) {
   return [...new Uint8Array(hash)].join();
 }
 
+// Senha ausente ou curta deixa a administração desligada, em vez de vulnerável.
+export const adminLigado = (env) => (env.ADMIN_SENHA ?? '').length >= SENHA_MIN;
+
 // Compara os hashes, e não as senhas, para o tempo de resposta não dar pistas.
 export async function ehAdmin(request, env) {
-  // Senha ausente ou curta deixa a administração desligada, em vez de vulnerável.
-  if (!env.ADMIN_SENHA || env.ADMIN_SENHA.length < SENHA_MIN) return false;
+  if (!adminLigado(env)) return false;
   const enviada = (request.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
   return (await resumo(enviada)) === (await resumo(encodeURIComponent(env.ADMIN_SENHA)));
 }

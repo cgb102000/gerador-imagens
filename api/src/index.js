@@ -1,4 +1,4 @@
-import { avaliar, ehAdmin, listarAdmin } from './admin.js';
+import { adminLigado, avaliar, ehAdmin, listarAdmin, SENHA_MIN } from './admin.js';
 import { motivoValido, registrarDenuncia } from './denuncias.js';
 import { gerarImagem, promptPermitido } from './ia.js';
 import { melhorarDescricao } from './melhorar.js';
@@ -149,6 +149,9 @@ async function denunciar(request, env, id) {
 
 // Devolve dados (viram JSON) ou uma Response pronta, no caso do arquivo.
 async function administrar(request, env, url) {
+  if (!adminLigado(env)) {
+    throw new ErroApi(503, 'admin_desligado', `Administração desligada: cadastre na Cloudflare uma ADMIN_SENHA com no mínimo ${SENHA_MIN} caracteres.`);
+  }
   if (!(await ehAdmin(request, env))) throw new ErroApi(401, 'senha', 'Senha incorreta.');
   if (url.pathname === '/api/admin/imagens' && request.method === 'GET') return listarAdmin(env, url);
 

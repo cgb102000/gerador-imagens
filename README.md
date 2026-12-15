@@ -2,6 +2,27 @@
 
 Site gratuito para gerar imagens com IA, com galeria pública e histórico por navegador.
 
+## Links
+
+| Página | Endereço |
+|---|---|
+| Site | https://cgb102000.github.io/gerador-imagens/ |
+| Administração (exige senha) | https://cgb102000.github.io/gerador-imagens/#admin |
+| Publicações do site | https://github.com/cgb102000/gerador-imagens/actions |
+
+A API fica em `https://gerador-imagens-api.caiogabriel10.workers.dev`. Ela só aceita chamadas feitas pelo site, então abrir o endereço no navegador mostra "Origem não permitida".
+
+## O que dá para fazer
+
+- Gerar imagens a partir de uma descrição, sem cadastro.
+- Escolher estilo, formato e qualidade.
+- Pedir uma ideia pronta (**Surpreenda-me**) ou detalhar a sua (**Melhorar descrição**).
+- Ver a galeria pública, baixar imagens e reaproveitar descrições.
+- Ver e excluir as próprias imagens em **Minhas imagens**.
+- Denunciar imagens impróprias.
+
+## Tecnologias
+
 | Parte | Tecnologia | Onde roda |
 |---|---|---|
 | `site/` | React, Vite e Ant Design | GitHub Pages |
@@ -77,9 +98,9 @@ No repositório do GitHub:
 
 ### Página de administração
 
-Fica em `https://usuario.github.io/gerador-imagens/#admin`. Mostra as imagens denunciadas, com botões para liberar ou remover.
+Fica em https://cgb102000.github.io/gerador-imagens/#admin (em uma cópia do projeto, troque pelo seu endereço). Mostra as imagens denunciadas, com botões para liberar ou remover.
 
-Para ativar, cadastre na API um segredo chamado `ADMIN_SENHA` com no mínimo 16 caracteres (painel da Cloudflare, em **Settings > Variables and secrets**, ou `npx wrangler secret put ADMIN_SENHA` dentro de `api/`). Sem ele, a administração fica desligada. No computador, a senha de teste está em `api/.dev.vars.example`.
+Para ativar, cadastre na API um segredo chamado `ADMIN_SENHA` com no mínimo 16 caracteres (painel da Cloudflare, em **Settings > Variables and secrets**, ou `npx wrangler secret put ADMIN_SENHA` dentro de `api/`). Sem ele, ou com uma senha mais curta, a administração fica desligada e a página avisa o motivo. No computador, a senha de teste está em `api/.dev.vars.example`.
 
 ### Pelo banco
 
