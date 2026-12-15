@@ -4,6 +4,8 @@
 
 Site gratuito para gerar imagens com IA, com galeria pública e histórico por navegador.
 
+<a href="https://cgb102000.github.io/gerador-imagens/"><img src="docs/site.jpg" alt="Tela do gerador: descrição, estilos, formato e qualidade à esquerda, a imagem de um samurai gerada à direita e a galeria embaixo"></a>
+
 ## Links
 
 | Página | Endereço |
@@ -22,6 +24,28 @@ A API fica em `https://gerador-imagens-api.caiogabriel10.workers.dev`. Ela só a
 - Ver a galeria pública, baixar imagens e reaproveitar descrições.
 - Ver e excluir as próprias imagens em **Minhas imagens**.
 - Denunciar imagens impróprias.
+
+## Exemplos gerados no site
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/exemplo-samurai.jpg" alt="Samurai entre flores rosas, com um sol vermelho ao fundo"><br><sub><b>Anime</b> · Um samurai em um campo de flores de cerejeira</sub></td>
+    <td width="33%"><img src="docs/exemplo-casa.jpg" alt="Casa em pixel art entre árvores, com lanternas acesas à noite"><br><sub><b>Pixel art</b> · Uma casa na árvore iluminada por lanternas à noite</sub></td>
+    <td width="33%"><img src="docs/exemplo-gato.jpg" alt="Desenho de um gato de capacete pilotando uma moto na floresta"><br><sub><b>Sem estilo</b> · um gato andando de moto, trail, ilustração colorida</sub></td>
+  </tr>
+</table>
+<table>
+  <tr>
+    <td width="50%"><img src="docs/exemplo-trem.jpg" alt="Trem a vapor em uma floresta escura com luzes neon"><br><sub><b>Cyberpunk, paisagem</b> · Um trem a vapor atravessando uma floresta cheia de vaga-lumes</sub></td>
+    <td width="50%"><img src="docs/exemplo-vila.jpg" alt="Vila de pescadores na praia, com barcos e coqueiros"><br><sub><b>Pixel art, paisagem</b> · Uma vila de pescadores no Nordeste com barcos coloridos</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>Ver no celular</b></summary>
+<br>
+<img src="docs/celular.jpg" width="300" alt="O gerador em uma tela de celular">
+</details>
 
 ## Tecnologias
 
@@ -110,6 +134,10 @@ No repositório do GitHub:
 - **Denúncias:** com 3 denúncias de conexões diferentes, a imagem sai da galeria até você avaliar.
 
 ### Página de administração
+
+<img src="docs/administracao.jpg" width="700" alt="Página de administração com três imagens denunciadas, os motivos e os botões Liberar e Remover">
+
+<sub>Denúncias de exemplo, criadas para o print.</sub>
 
 Fica em https://cgb102000.github.io/gerador-imagens/#admin (em uma cópia do projeto, troque pelo seu endereço). Mostra as imagens denunciadas, com botões para liberar ou remover.
 
