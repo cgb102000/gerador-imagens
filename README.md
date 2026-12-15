@@ -1,5 +1,7 @@
 # Gerador de imagens
 
+[![Publicar site](https://github.com/cgb102000/gerador-imagens/actions/workflows/pages.yml/badge.svg)](https://github.com/cgb102000/gerador-imagens/actions/workflows/pages.yml)
+
 Site gratuito para gerar imagens com IA, com galeria pública e histórico por navegador.
 
 ## Links
@@ -56,7 +58,18 @@ npm run dev:site    # em outro
 
 Abra http://localhost:5173. Para ver o filtro de conteúdo agindo, use a palavra "proibido" na descrição.
 
-Testes: `npm test`.
+## Testes
+
+| Comando | O que testa |
+|---|---|
+| `npm test` | API: regras, limites, denúncias, administração e falhas da IA (`node:test`) |
+| `npm run test:e2e` | Telas no Chromium, em tamanho de computador e de celular (Playwright) |
+
+Na primeira vez, rode `npx playwright install chromium`. Os testes de tela sobem a própria API e o site compilado, com banco vazio e IA simulada, então não gastam a cota. Eles precisam de internet, porque usam o captcha de teste do Turnstile.
+
+Cobrem gerar com opções, limite diário, filtro de conteúdo, melhorar e desfazer, excluir, denunciar, moderar e o ajuste à tela.
+
+A cada envio para a `main`, o site só é publicado se todos passarem. Quando algum falha, o relatório com print e gravação dos passos fica anexado à execução.
 
 ## Publicar
 
@@ -89,7 +102,7 @@ No repositório do GitHub:
 2. **Settings > Secrets and variables > Actions > Variables**:
    - `VITE_API_URL`: o endereço da API.
    - `VITE_TURNSTILE_SITE_KEY`: a *site key* do Turnstile.
-3. Envie para a branch `main`. O workflow testa, compila e publica.
+3. Envie para a branch `main`. O workflow roda os testes, compila e publica.
 
 ## Moderação
 

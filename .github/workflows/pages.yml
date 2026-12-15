@@ -30,6 +30,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - name: Testes de tela
+        run: npm run test:e2e
+        env:
+          WRANGLER_HIDE_BANNER: 'true'
+      - name: Guardar relatório da falha
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Conferir variáveis
         run: test -n "$VITE_API_URL" && test -n "$VITE_TURNSTILE_SITE_KEY" || { echo "::error::Cadastre VITE_API_URL e VITE_TURNSTILE_SITE_KEY nas variáveis do repositório"; exit 1; }
         env: &vars
