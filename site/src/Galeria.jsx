@@ -2,15 +2,8 @@ import { DeleteOutlined, DownloadOutlined, EditOutlined, FlagOutlined } from '@a
 import { Alert, App, Button, Card, Empty, Flex, Image, Modal, Popconfirm, Radio, Skeleton, Tooltip, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { denunciarImagem, excluirImagem, listarImagens, urlArquivo } from './api.js';
+import { MOTIVOS } from './motivos.js';
 import { nomeEstilo } from './opcoes.js';
-
-const MOTIVOS = [
-  { value: 'sexual', label: 'Conteúdo sexual' },
-  { value: 'violencia', label: 'Violência ou crueldade' },
-  { value: 'odio', label: 'Ódio ou discriminação' },
-  { value: 'pessoa', label: 'Expõe uma pessoa real' },
-  { value: 'outro', label: 'Outro motivo' },
-];
 
 async function baixar(id) {
   const resposta = await fetch(urlArquivo(id));

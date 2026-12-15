@@ -1,9 +1,17 @@
 import { App, ConfigProvider, theme } from 'antd';
 import ptBR from 'antd/locale/pt_BR';
-import { StrictMode, useSyncExternalStore } from 'react';
+import { lazy, StrictMode, Suspense, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import Pagina from './Pagina.jsx';
 import './estilo.css';
+
+// Fica em um arquivo separado: visitantes comuns não baixam a administração.
+const Admin = lazy(() => import('./Admin.jsx'));
+
+const assinarRota = (avisar) => {
+  window.addEventListener('hashchange', avisar);
+  return () => window.removeEventListener('hashchange', avisar);
+};
 
 const escuro = matchMedia('(prefers-color-scheme: dark)');
 const assinar = (avisar) => {
@@ -13,6 +21,7 @@ const assinar = (avisar) => {
 
 function Raiz() {
   const modoEscuro = useSyncExternalStore(assinar, () => escuro.matches);
+  const rota = useSyncExternalStore(assinarRota, () => window.location.hash);
   const cor = modoEscuro ? '#14b8a6' : '#0f766e';
   return (
     <ConfigProvider
@@ -23,7 +32,7 @@ function Raiz() {
       }}
     >
       <App>
-        <Pagina />
+        {rota === '#admin' ? <Suspense fallback={null}><Admin /></Suspense> : <Pagina />}
       </App>
     </ConfigProvider>
   );

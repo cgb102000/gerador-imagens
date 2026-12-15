@@ -1,2 +1,4 @@
 # Copie para .dev.vars. A chave abaixo é a de teste pública do Turnstile (sempre aprova).
 TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+# Senha da página de administração: no mínimo 16 caracteres.
+ADMIN_SENHA=senha-local-de-teste

@@ -1,3 +1,4 @@
+import { avaliar, ehAdmin, listarAdmin } from './admin.js';
 import { motivoValido, registrarDenuncia } from './denuncias.js';
 import { gerarImagem, promptPermitido } from './ia.js';
 import { melhorarDescricao } from './melhorar.js';
@@ -20,7 +21,7 @@ class ErroApi extends Error {
 const cabecalhosCors = (origem) => ({
   'Access-Control-Allow-Origin': origem,
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Autor',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Autor, Authorization',
   'Access-Control-Max-Age': '86400',
   Vary: 'Origin',
 });
@@ -146,16 +147,31 @@ async function denunciar(request, env, id) {
   return { ok: true };
 }
 
-async function arquivo(env, id) {
+// Devolve dados (viram JSON) ou uma Response pronta, no caso do arquivo.
+async function administrar(request, env, url) {
+  if (!(await ehAdmin(request, env))) throw new ErroApi(401, 'senha', 'Senha incorreta.');
+  if (url.pathname === '/api/admin/imagens' && request.method === 'GET') return listarAdmin(env, url);
+
+  const [, id, resto] = url.pathname.match(/^\/api\/admin\/imagens\/(\d+)(\/arquivo)?$/) ?? [];
+  if (id && resto && request.method === 'GET') return arquivo(env, Number(id), true);
+  if (id && !resto && request.method === 'POST') {
+    const corpo = await request.json().catch(() => null);
+    if (!(await avaliar(env, Number(id), corpo?.acao))) throw new ErroApi(404, 'imagem', 'Imagem ou ação não encontrada.');
+    return { ok: true };
+  }
+  throw new ErroApi(404, 'rota', 'Rota não encontrada.');
+}
+
+async function arquivo(env, id, admin = false) {
   const linha = await env.DB.prepare(
     `SELECT i.tipo, a.dados FROM imagens i JOIN arquivos a ON a.imagem_id = i.id
-     WHERE i.id = ? AND i.oculta = 0`,
-  ).bind(id).first();
+     WHERE i.id = ?1 AND (i.oculta = 0 OR ?2 = 1)`,
+  ).bind(id, admin ? 1 : 0).first();
   if (!linha) return new Response('Imagem não encontrada', { status: 404 });
   return new Response(new Uint8Array(linha.dados), {
     headers: {
       'Content-Type': linha.tipo,
-      'Cache-Control': 'public, max-age=3600',
+      'Cache-Control': admin ? 'private, no-store' : 'public, max-age=3600',
       'Access-Control-Allow-Origin': '*',
       'X-Content-Type-Options': 'nosniff',
     },
@@ -182,13 +198,14 @@ export default {
       const umaImagem = url.pathname.match(/^\/api\/imagens\/(\d+)$/);
       const denuncia = url.pathname.match(/^\/api\/imagens\/(\d+)\/denuncias$/);
       let corpo;
-      if (url.pathname === '/api/imagens' && request.method === 'GET') corpo = await listar(request, env, url);
+      if (url.pathname.startsWith('/api/admin/')) corpo = await administrar(request, env, url);
+      else if (url.pathname === '/api/imagens' && request.method === 'GET') corpo = await listar(request, env, url);
       else if (url.pathname === '/api/imagens' && request.method === 'POST') corpo = await gerar(request, env);
       else if (url.pathname === '/api/melhorar' && request.method === 'POST') corpo = await melhorar(request, env);
       else if (umaImagem && request.method === 'DELETE') corpo = await excluir(request, env, Number(umaImagem[1]));
       else if (denuncia && request.method === 'POST') corpo = await denunciar(request, env, Number(denuncia[1]));
       else throw new ErroApi(404, 'rota', 'Rota não encontrada.');
-      return Response.json(corpo, { headers });
+      return corpo instanceof Response ? corpo : Response.json(corpo, { headers });
     } catch (erro) {
       if (erro instanceof ErroApi) {
         return Response.json({ codigo: erro.codigo, mensagem: erro.message }, { status: erro.status, headers });

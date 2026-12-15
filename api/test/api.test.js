@@ -54,10 +54,10 @@ beforeEach(() => {
   };
 });
 
-const chamar = (caminho, { method = 'GET', autor = ANA, origem = ORIGEM, corpo, ip } = {}) =>
+const chamar = (caminho, { method = 'GET', autor = ANA, origem = ORIGEM, corpo, ip, senha } = {}) =>
   worker.fetch(new Request(`https://api${caminho}`, {
     method,
-    headers: { ...(origem && { Origin: origem }), ...(autor && { 'X-Autor': autor }), ...(ip && { 'CF-Connecting-IP': ip }) },
+    headers: { ...(origem && { Origin: origem }), ...(autor && { 'X-Autor': autor }), ...(ip && { 'CF-Connecting-IP': ip }), ...(senha && { Authorization: `Bearer ${encodeURIComponent(senha)}` }) },
     body: corpo && JSON.stringify(corpo),
   }), env);
 const gerar = (extra = {}, opcoes = {}) =>
@@ -215,6 +215,45 @@ test('endereços IPv6 da mesma rede contam como um', () => {
   assert.equal(redeDoIp('2001:db8:1:2:aaaa::1'), redeDoIp('2001:0db8:1:2:bbbb:1:2:3'));
   assert.notEqual(redeDoIp('2001:db8:1:2::1'), redeDoIp('2001:db8:1:3::1'));
   assert.equal(redeDoIp('2001:db8::1'), '2001:db8:0:0');
+});
+
+const SENHA = 'senha-bem-comprida-ç1';
+
+test('administração exige a senha certa e fica desligada sem senha forte', async () => {
+  const tentar = async (senha) => (await chamar('/api/admin/imagens', { senha })).status;
+  assert.equal(await tentar(SENHA), 401);
+  env.ADMIN_SENHA = SENHA;
+  assert.equal(await tentar(SENHA), 200);
+  assert.equal(await tentar('errada'), 401);
+  assert.equal(await tentar(), 401);
+  env.ADMIN_SENHA = 'curta';
+  assert.equal(await tentar('curta'), 401);
+  await gerar();
+  assert.equal((await chamar('/api/admin/imagens/1', { method: 'POST', corpo: { acao: 'remover' } })).status, 401);
+  assert.equal((await chamar('/api/admin/imagens/1/arquivo')).status, 401);
+});
+
+test('admin vê a denunciada, remove e libera de volta', async () => {
+  env.ADMIN_SENHA = SENHA;
+  await gerar();
+  await gerar();
+  const lista = async (filtro) => (await (await chamar(`/api/admin/imagens?filtro=${filtro}`, { senha: SENHA })).json()).imagens;
+  const avaliar = (acao) => chamar('/api/admin/imagens/1', { method: 'POST', corpo: { acao }, senha: SENHA });
+  for (const ip of ['1.1.1.1', '2.2.2.2', '3.3.3.3']) await denunciar(ip);
+
+  const [pendente, ...resto] = await lista('pendentes');
+  assert.equal(resto.length, 0);
+  assert.deepEqual([pendente.id, pendente.denuncias, pendente.oculta, pendente.motivos.length], [1, 3, 1, 3]);
+  assert.equal((await chamar('/api/admin/imagens/1/arquivo', { senha: SENHA })).status, 200);
+
+  assert.equal((await avaliar('remover')).status, 200);
+  assert.equal((await lista('pendentes')).length, 0);
+  assert.equal((await lista('removidas')).length, 1);
+  assert.equal(await naGaleria(), 1);
+  await avaliar('liberar');
+  assert.equal(await naGaleria(), 2);
+  assert.equal((await lista('todas')).length, 2);
+  assert.equal((await avaliar('toString')).status, 404);
 });
 
 test('recusa outra origem, prompt e autor inválidos', async () => {

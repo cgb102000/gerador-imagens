@@ -75,6 +75,14 @@ No repositório do GitHub:
 - **Filtro:** o `llama-guard-3-8b` avalia cada descrição antes de gerar, mas nenhum filtro acerta sempre.
 - **Denúncias:** com 3 denúncias de conexões diferentes, a imagem sai da galeria até você avaliar.
 
+### Página de administração
+
+Fica em `https://usuario.github.io/gerador-imagens/#admin`. Mostra as imagens denunciadas, com botões para liberar ou remover.
+
+Para ativar, cadastre na API um segredo chamado `ADMIN_SENHA` com no mínimo 16 caracteres (painel da Cloudflare, em **Settings > Variables and secrets**, ou `npx wrangler secret put ADMIN_SENHA` dentro de `api/`). Sem ele, a administração fica desligada. No computador, a senha de teste está em `api/.dev.vars.example`.
+
+### Pelo banco
+
 Rode os comandos abaixo no console do D1, no painel da Cloudflare, ou com `npx wrangler d1 execute DB --remote --command "..."` dentro de `api/`.
 
 Ver as imagens denunciadas:

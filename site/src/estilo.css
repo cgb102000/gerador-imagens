@@ -21,6 +21,10 @@ body { margin: 0; background: var(--fundo); }
 .grade .ant-card-cover img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
 .grade .legenda { min-height: 44px; margin-bottom: 8px; overflow-wrap: anywhere; }
 
+.entrar { max-width: 380px; margin: 48px auto; }
+.grade-admin { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.sem-arquivo, .sem-arquivo.ant-skeleton .ant-skeleton-node { width: 100%; height: auto; aspect-ratio: 1; background: var(--moldura); }
+
 @media (max-width: 760px) {
   .pagina { padding-top: 24px; }
   .criar { grid-template-columns: 1fr; }
